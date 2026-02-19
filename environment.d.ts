@@ -13,5 +13,6 @@ declare namespace NodeJS {
     PORT: number
     REDIS_HOST: string
     REDIS_PORT: number
+    REDIS_URL: string
   }
 }
