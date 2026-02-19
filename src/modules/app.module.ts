@@ -7,6 +7,7 @@ import { CqrsModule } from "@nestjs/cqrs"
 import { MongooseModule } from "@nestjs/mongoose"
 
 import { AllExceptionFilter } from "../common/all-exceptions.filter"
+import { LoginModule } from "./auth/login/login.module"
 
 const config = ConfigModule.forRoot()
 
@@ -24,7 +25,7 @@ const cache = CacheModule.registerAsync({
 
 @Module({
   controllers: [],
-  imports: [config, mongodb, cqrs, cache],
+  imports: [config, mongodb, cqrs, cache, LoginModule],
   providers: [
     {
       provide: APP_FILTER,
