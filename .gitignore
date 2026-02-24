@@ -46,6 +46,8 @@ lerna-debug.log*
 .temp
 .tmp
 
+get-google-token.html
+
 # Runtime data
 pids
 *.pid

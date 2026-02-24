@@ -4,7 +4,17 @@ import { Inject, Injectable } from "@nestjs/common"
 import type { Cache } from "cache-manager"
 import { Effect } from "effect"
 
-type WhiteListEffect = Effect.Effect<void, unknown, never>
+export type CacheError = {
+  readonly _tag: "CacheError"
+  readonly cause: unknown
+}
+
+const makeCacheError = (cause: unknown): CacheError => ({
+  _tag: "CacheError",
+  cause,
+})
+
+type WhiteListEffect = Effect.Effect<void, CacheError, never>
 
 @Injectable()
 export class WhiteListCache {
@@ -15,17 +25,23 @@ export class WhiteListCache {
     return Effect.gen(function* (_) {
       const key = self.getKey(userId)
 
-      const getTokens = () => self.cache.get(key)
-      const existingTokens = (yield* _(Effect.promise(getTokens))) as
-        | ReadonlyArray<string>
-        | undefined
+      const existingTokens = (yield* _(
+        Effect.tryPromise({
+          try: () => self.cache.get(key),
+          catch: makeCacheError,
+        }),
+      )) as ReadonlyArray<string> | undefined
       const tokens = existingTokens ? [...existingTokens] : []
 
       if (!tokens.includes(token)) {
         tokens.push(token)
 
-        const setTokens = () => self.cache.set(key, tokens)
-        yield* _(Effect.promise(setTokens))
+        yield* _(
+          Effect.tryPromise({
+            try: () => self.cache.set(key, tokens),
+            catch: makeCacheError,
+          }),
+        )
       }
     })
   }
@@ -34,23 +50,29 @@ export class WhiteListCache {
     const self = this
     return Effect.gen(function* (_) {
       const key = self.getKey(userId)
-      const clearTokens = () => self.cache.del(key)
-      yield* _(Effect.promise(clearTokens))
+      yield* _(
+        Effect.tryPromise({
+          try: () => self.cache.del(key),
+          catch: makeCacheError,
+        }),
+      )
     })
   }
 
   exists(
     userId: string,
     token: string,
-  ): Effect.Effect<boolean, unknown, never> {
+  ): Effect.Effect<boolean, CacheError, never> {
     const self = this
     return Effect.gen(function* (_) {
       const key = self.getKey(userId)
 
-      const getTokens = () => self.cache.get(key)
-      const existingTokens = (yield* _(Effect.promise(getTokens))) as
-        | ReadonlyArray<string>
-        | undefined
+      const existingTokens = (yield* _(
+        Effect.tryPromise({
+          try: () => self.cache.get(key),
+          catch: makeCacheError,
+        }),
+      )) as ReadonlyArray<string> | undefined
       const tokens = existingTokens ? [...existingTokens] : []
 
       return tokens.includes(token)
@@ -62,16 +84,22 @@ export class WhiteListCache {
     return Effect.gen(function* (_) {
       const key = self.getKey(userId)
 
-      const getTokens = () => self.cache.get(key)
-      const existingTokens = (yield* _(Effect.promise(getTokens))) as
-        | ReadonlyArray<string>
-        | undefined
+      const existingTokens = (yield* _(
+        Effect.tryPromise({
+          try: () => self.cache.get(key),
+          catch: makeCacheError,
+        }),
+      )) as ReadonlyArray<string> | undefined
       const tokens = existingTokens ? [...existingTokens] : []
 
       const filtered = tokens.filter((current) => current !== token)
 
-      const setTokens = () => self.cache.set(key, filtered)
-      yield* _(Effect.promise(setTokens))
+      yield* _(
+        Effect.tryPromise({
+          try: () => self.cache.set(key, filtered),
+          catch: makeCacheError,
+        }),
+      )
     })
   }
 

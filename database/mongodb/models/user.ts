@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose"
-import mongoose, { Types } from "mongoose"
+import mongoose from "mongoose"
 
 @Schema({
   _id: true,
@@ -7,8 +7,8 @@ import mongoose, { Types } from "mongoose"
   timestamps: true,
 })
 export class User {
-  @Prop({ type: Types.ObjectId })
-  _id: Types.ObjectId
+  @Prop({ required: true, type: String, unique: true })
+  userId: string
 
   @Prop({ required: true, type: String })
   avatar: string

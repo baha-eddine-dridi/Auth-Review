@@ -22,7 +22,7 @@ async function bootstrap() {
     origin: process.env.CLIENT_URL,
   })
 
-  await app.listen(process.env.PORT as string)
+  await app.listen(process.env.PORT as string, "0.0.0.0")
   app.enableShutdownHooks()
 }
 

@@ -3,6 +3,16 @@ import { Injectable } from "@nestjs/common"
 import { Queue } from "bullmq"
 import { Effect } from "effect"
 
+export type QueueError = {
+  readonly _tag: "QueueError"
+  readonly cause: unknown
+}
+
+const makeQueueError = (cause: unknown): QueueError => ({
+  _tag: "QueueError",
+  cause,
+})
+
 type NewUserEmailJob = {
   email: string
   fullName: string
@@ -19,14 +29,18 @@ export class EmailJobProducer {
     this.queue = new Queue<NewUserEmailJob>("email", { connection })
   }
 
-  enqueueNewUserEmailJob(payload: NewUserEmailJob) {
+  enqueueNewUserEmailJob(
+    payload: NewUserEmailJob,
+  ): Effect.Effect<void, QueueError, never> {
     const self = this
 
     return Effect.gen(function* (_) {
-      const addJob = () =>
-        self.queue.add("user_welcome_and_confirmation", payload)
-
-      yield* _(Effect.promise(addJob))
+      yield* _(
+        Effect.tryPromise({
+          try: () => self.queue.add("user_welcome_and_confirmation", payload),
+          catch: makeQueueError,
+        }),
+      )
     })
   }
 }

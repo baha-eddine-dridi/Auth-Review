@@ -4,9 +4,19 @@ import { Inject, Injectable } from "@nestjs/common"
 import type { Cache } from "cache-manager"
 import { Effect } from "effect"
 
-type RefreshTokenEffect = Effect.Effect<void, unknown, never>
+export type RefreshCacheError = {
+  readonly _tag: "RefreshCacheError"
+  readonly cause: unknown
+}
 
-type RefreshTokenPayload = {
+const makeRefreshCacheError = (cause: unknown): RefreshCacheError => ({
+  _tag: "RefreshCacheError",
+  cause,
+})
+
+type RefreshTokenEffect = Effect.Effect<void, RefreshCacheError, never>
+
+export type RefreshTokenPayload = {
   expiresAt: number
   owner: string
 }
@@ -31,30 +41,39 @@ export class RefreshTokenCache {
         Math.floor((expiresIn.getTime() - Date.now()) / 1000),
       )
 
-      const setValue = () => self.cache.set(key, payload, ttlSeconds)
-      yield* _(Effect.promise(setValue))
+      yield* _(
+        Effect.tryPromise({
+          try: () => self.cache.set(key, payload, ttlSeconds),
+          catch: makeRefreshCacheError,
+        }),
+      )
     })
   }
 
   get(
     token: string,
-  ): Effect.Effect<null | RefreshTokenPayload, unknown, never> {
+  ): Effect.Effect<null | RefreshTokenPayload, RefreshCacheError, never> {
     const self = this
 
     return Effect.gen(function* (_) {
       const key = self.getKey(token)
 
-      const getValue = () =>
-        self.cache.get<RefreshTokenPayload | undefined>(key)
-      const stored = (yield* _(Effect.promise(getValue))) as
-        | RefreshTokenPayload
-        | undefined
+      const stored = yield* _(
+        Effect.tryPromise({
+          try: () => self.cache.get<RefreshTokenPayload | undefined>(key),
+          catch: makeRefreshCacheError,
+        }),
+      )
 
       if (!stored) return null
 
       if (stored.expiresAt <= Date.now()) {
-        const expireNow = () => self.cache.del(key)
-        yield* _(Effect.promise(expireNow))
+        yield* _(
+          Effect.tryPromise({
+            try: () => self.cache.del(key),
+            catch: makeRefreshCacheError,
+          }),
+        )
         return null
       }
 
@@ -68,8 +87,12 @@ export class RefreshTokenCache {
     return Effect.gen(function* (_) {
       const key = self.getKey(token)
 
-      const expireNow = () => self.cache.del(key)
-      yield* _(Effect.promise(expireNow))
+      yield* _(
+        Effect.tryPromise({
+          try: () => self.cache.del(key),
+          catch: makeRefreshCacheError,
+        }),
+      )
     })
   }
 

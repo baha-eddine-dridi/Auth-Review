@@ -19,7 +19,6 @@ export class LoginWithGoogleHandler implements ICommandHandler<LoginWithGoogleCo
   constructor(
     @Inject(Repositories.USER)
     private readonly userRepository: UserRepository,
-    @Inject(Services.ACCESS_TOKEN)
     private readonly accessService: AccessService,
     private readonly emailJobProducer: EmailJobProducer,
     private readonly googleAuthService: GoogleAuthService,
@@ -53,12 +52,14 @@ export class LoginWithGoogleHandler implements ICommandHandler<LoginWithGoogleCo
               role: "user",
             }),
             (created) => {
-              void self.userRepository.save(created)
-              void self.emailJobProducer.enqueueNewUserEmailJob({
-                email: created.email,
-                fullName: created.fullName,
-                userId: created.id,
-              })
+              void Effect.runPromise(self.userRepository.save(created))
+              void Effect.runPromise(
+                self.emailJobProducer.enqueueNewUserEmailJob({
+                  email: created.email,
+                  fullName: created.fullName,
+                  userId: created.id,
+                }),
+              )
               return created
             },
           ),

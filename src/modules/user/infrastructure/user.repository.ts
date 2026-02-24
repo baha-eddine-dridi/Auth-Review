@@ -2,7 +2,7 @@
 import { Injectable } from "@nestjs/common"
 import { InjectModel } from "@nestjs/mongoose"
 import { Effect, ParseResult } from "effect"
-import { Model, Types } from "mongoose"
+import { Model } from "mongoose"
 
 import { User as UserDocument } from "../../../../database/mongodb/models/user"
 import { formatPersistence } from "../../../utils/format-persistence"
@@ -13,6 +13,16 @@ import {
   UserStatus,
 } from "../domain/user"
 
+export type DbError = {
+  readonly _tag: "DbError"
+  readonly cause: unknown
+}
+
+const makeDbError = (cause: unknown): DbError => ({
+  _tag: "DbError",
+  cause,
+})
+
 type UserModelType = Model<UserDocument>
 
 @Injectable()
@@ -22,19 +32,24 @@ export class UserRepository {
     private readonly userModel: UserModelType,
   ) {}
 
-  getByEmail(email: string) {
+  getByEmail(
+    email: string,
+  ): Effect.Effect<null | User, DbError | ParseResult.ParseError, never> {
     const self = this
 
-    const effect = Effect.gen(function* (_) {
-      const findOne = () =>
-        self.userModel
-          .findOne({
-            deletedAt: { $exists: false },
-            email,
-          })
-          .exec()
-
-      const existingUser = yield* _(Effect.promise(findOne))
+    return Effect.gen(function* (_) {
+      const existingUser = yield* _(
+        Effect.tryPromise({
+          try: () =>
+            self.userModel
+              .findOne({
+                deletedAt: { $exists: false },
+                email,
+              })
+              .exec(),
+          catch: makeDbError,
+        }),
+      )
 
       if (!existingUser) return null
 
@@ -42,23 +57,26 @@ export class UserRepository {
 
       return user
     })
-
-    return effect
   }
 
-  getById(userId: string) {
+  getById(
+    userId: string,
+  ): Effect.Effect<null | User, DbError | ParseResult.ParseError, never> {
     const self = this
 
-    const effect = Effect.gen(function* (_) {
-      const findOne = () =>
-        self.userModel
-          .findOne({
-            _id: new Types.ObjectId(userId),
-            deletedAt: { $exists: false },
-          })
-          .exec()
-
-      const existingUser = yield* _(Effect.promise(findOne))
+    return Effect.gen(function* (_) {
+      const existingUser = yield* _(
+        Effect.tryPromise({
+          try: () =>
+            self.userModel
+              .findOne({
+                userId,
+                deletedAt: { $exists: false },
+              })
+              .exec(),
+          catch: makeDbError,
+        }),
+      )
 
       if (!existingUser) return null
 
@@ -66,29 +84,28 @@ export class UserRepository {
 
       return user
     })
-
-    return effect
   }
 
-  save(user: User) {
+  save(user: User): Effect.Effect<void, DbError, never> {
     const self = this
 
-    const effect = Effect.gen(function* (_) {
+    return Effect.gen(function* (_) {
       const persistence = self.toPersistence(user)
 
-      const savePromise = () =>
-        self.userModel
-          .findOneAndUpdate(
-            { _id: new Types.ObjectId(user.id) },
-            formatPersistence(persistence),
-            { new: true, upsert: true },
-          )
-          .exec()
-
-      yield* _(Effect.promise(savePromise))
+      yield* _(
+        Effect.tryPromise({
+          try: () =>
+            self.userModel
+              .findOneAndUpdate(
+                { userId: user.id },
+                formatPersistence(persistence),
+                { new: true, upsert: true },
+              )
+              .exec(),
+          catch: makeDbError,
+        }),
+      )
     })
-
-    return effect
   }
 
   private toDomain(doc: UserDocument): UserFactoryResult {
@@ -98,7 +115,7 @@ export class UserRepository {
       deletedAt: doc.deletedAt,
       email: doc.email,
       fullName: doc.fullName,
-      id: doc._id.toHexString(),
+      id: doc.userId,
       provider: doc.provider as UserProvider,
       role: doc.role,
       status: doc.status as UserStatus,
@@ -108,7 +125,7 @@ export class UserRepository {
 
   private toPersistence(user: User) {
     return {
-      _id: new Types.ObjectId(user.id),
+      userId: user.id,
       avatar: user.avatar,
       createdAt: user.createdAt,
       deletedAt: user.deletedAt,

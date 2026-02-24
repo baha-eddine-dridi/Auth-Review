@@ -18,6 +18,7 @@ const cqrs = CqrsModule.forRoot()
 
 const keyvRedis = new KeyvRedis(process.env.REDIS_URL)
 const cache = CacheModule.registerAsync({
+  isGlobal: true,
   useFactory: async () => ({
     stores: [keyvRedis],
   }),
